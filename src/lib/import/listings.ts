@@ -2,6 +2,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import sharp from "sharp";
+import { screenshotSite } from "./screenshot";
 
 /** What a project's public pages give us: its name, a line about it, the icon, and screenshots. */
 export interface Listing {
@@ -12,6 +13,10 @@ export interface Listing {
   shots: Buffer[];
   /** True when `shots` are phone-shaped. */
   phone: boolean;
+  /** A website's page on a phone, when it could be screenshotted. */
+  mobile?: Buffer | null;
+  /** For a website: false when no screenshot could be taken and only its share image was used. */
+  captured?: boolean;
 }
 
 const UA =
@@ -276,6 +281,11 @@ export async function fromWebsite(url: string): Promise<Listing | null> {
       break;
     }
   }
+  // The real page, on a laptop and a phone, when screenshots are set up; otherwise the page's share image.
+  const site = await screenshotSite(page.url);
+  if (site?.desktop) {
+    return { title, summary: summary.slice(0, 300), icon, shots: [site.desktop], phone: false, mobile: site.mobile, captured: true };
+  }
   const og = meta("og:image") || meta("twitter:image");
   const shot = og ? await fetchBytes(abs(og)) : null;
   const m = shot ? await metaOf(shot) : null;
@@ -285,5 +295,7 @@ export async function fromWebsite(url: string): Promise<Listing | null> {
     icon,
     shots: shot && m && m.width >= 400 ? [shot] : [],
     phone: false,
+    mobile: site?.mobile ?? null,
+    captured: false,
   };
 }

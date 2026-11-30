@@ -24,6 +24,12 @@ const schema = z.object({
   // without one (or if a call fails) the built-in pencil filter is used instead.
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_IMAGE_MODEL: z.string().min(1).default("gpt-image-1"),
+  // Optional. "Fetch from links" screenshots a project's website (laptop and phone) with Microlink's free tier
+  // (about 50 screenshots a day, no account). MICROLINK_API_KEY lifts that limit; or a Cloudflare API token with
+  // the "Browser Run - Edit" permission uses Cloudflare instead (account defaults to D1_ACCOUNT_ID).
+  MICROLINK_API_KEY: z.string().min(1).optional(),
+  BROWSER_RUN_API_TOKEN: z.string().min(1).optional(),
+  BROWSER_RUN_ACCOUNT_ID: z.string().min(1).optional(),
   // Optional SMTP. Without SMTP_HOST, sendMail() logs a warning and sends nothing.
   // Port 465 uses implicit TLS; other ports upgrade with STARTTLS.
   SMTP_HOST: z.string().min(1).optional(),

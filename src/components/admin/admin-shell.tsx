@@ -31,11 +31,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { logout } from "@/lib/auth/actions";
 import type { AdminIdentity } from "@/lib/auth/dal";
 import { cn } from "@/lib/utils";
 import { Breadcrumb } from "./breadcrumb";
 import { JumpSearch } from "./jump-search";
+import { SignOutDialog } from "./sign-out-dialog";
 import { SidebarNav } from "./sidebar-nav";
 
 interface AdminShellProps {
@@ -128,7 +128,9 @@ function ViewSite({ folded }: { folded?: boolean }) {
 }
 
 function UserMenu({ admin }: { admin: AdminIdentity }) {
+  const [confirming, setConfirming] = useState(false);
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
@@ -171,16 +173,15 @@ function UserMenu({ admin }: { admin: AdminIdentity }) {
           </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <form action={logout}>
-          <DropdownMenuItem asChild>
-            <button type="submit" className="w-full">
-              <LogOut className="size-4" aria-hidden="true" />
-              Sign out
-            </button>
-          </DropdownMenuItem>
-        </form>
+        {/* Opens the confirmation; the dialog lives outside the menu so it stays open once the menu closes. */}
+        <DropdownMenuItem onSelect={() => setConfirming(true)}>
+          <LogOut className="size-4" aria-hidden="true" />
+          Sign out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <SignOutDialog open={confirming} onOpenChange={setConfirming} />
+    </>
   );
 }
 

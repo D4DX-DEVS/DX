@@ -57,6 +57,10 @@ export function useFetchFromLinks(
           ? `Added ${added.join(", ")}. Check them, then save.`
           : "Those fields already have pictures, so nothing was replaced. Clear a field to fetch it again.",
       );
+      if (a.siteShotsOff)
+        toast.info(
+          "The website could not be screenshotted just now (the free daily limit may be used up), so its share image was used. Try again later, or upload screenshots yourself.",
+        );
     } finally {
       setFetching(false);
     }

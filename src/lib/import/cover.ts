@@ -59,12 +59,52 @@ async function phone(
   return { input: out, ...size };
 }
 
+const FALLBACK: [number, number, number] = [45, 80, 210];
+
+/**
+ * The colour for a cover's ground, from the icon's visible pixels only: sharp's dominant colour counts transparent
+ * pixels as black, so an icon on a clear background (a lightning bolt, a logo mark) gave a black cover. Takes the
+ * most common vivid hue and averages it; a grey or black-and-white icon gets the brand blue. The result is
+ * brightened so the darkened gradient never sinks to black.
+ */
+export async function accentOf(icon: Buffer): Promise<[number, number, number]> {
+  const { data, info } = await sharp(icon).resize(48, 48, { fit: "inside" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const buckets = new Map<number, { r: number; g: number; b: number; w: number }>();
+  for (let i = 0; i < data.length; i += info.channels) {
+    const [r, g, b, a] = [data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!];
+    if (a < 160) continue;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const sat = max === 0 ? 0 : (max - min) / max;
+    if (sat < 0.3 || max < 50) continue;
+    let hue = 0;
+    if (max === r) hue = ((g - b) / (max - min) + 6) % 6;
+    else if (max === g) hue = (b - r) / (max - min) + 2;
+    else hue = (r - g) / (max - min) + 4;
+    const key = Math.floor(hue * 2) % 12;
+    const bucket = buckets.get(key) ?? { r: 0, g: 0, b: 0, w: 0 };
+    bucket.r += r * sat;
+    bucket.g += g * sat;
+    bucket.b += b * sat;
+    bucket.w += sat;
+    buckets.set(key, bucket);
+  }
+  const best = [...buckets.values()].sort((a, b) => b.w - a.w)[0];
+  // Too few vivid pixels (a monochrome mark) to pick a colour from.
+  if (!best || best.w < 12) return FALLBACK;
+  const rgb: [number, number, number] = [best.r / best.w, best.g / best.w, best.b / best.w];
+  const lift = 230 / Math.max(...rgb);
+  return rgb.map((v) => Math.min(255, Math.round(v * lift))) as [number, number, number];
+}
+
 interface CoverOptions {
   icon: Buffer | null;
   shots: Buffer[];
   /** True when the shots are phone screens. */
   phone: boolean;
   chips: string[];
+  /** A website's page on a phone, shown beside its browser window. */
+  mobile?: Buffer | null;
 }
 
 /**
@@ -76,12 +116,9 @@ export async function buildCover({
   shots,
   phone: isPhone,
   chips,
+  mobile,
 }: CoverOptions): Promise<Buffer> {
-  let base: [number, number, number] = [45, 80, 210];
-  if (icon) {
-    const { dominant } = await sharp(icon).resize(64, 64).stats();
-    base = [dominant.r, dominant.g, dominant.b];
-  }
+  const base = icon ? await accentOf(icon).catch(() => FALLBACK) : FALLBACK;
   const bg = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
       <defs>
@@ -118,8 +155,9 @@ export async function buildCover({
       top: Math.round(H / 2 - centre.height / 2),
     });
   } else if (shots.length > 0) {
-    const winW = 880;
-    const winH = 640;
+    // With a phone view the window moves left a little and the phone stands over its lower right corner.
+    const winW = mobile ? 820 : 880;
+    const winH = mobile ? 600 : 640;
     const bar = 46;
     const mask = Buffer.from(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${winW}" height="${winH}"><rect width="${winW}" height="${winH}" rx="22" fill="#fff"/></svg>`,
@@ -139,7 +177,11 @@ export async function buildCover({
       ])
       .png()
       .toBuffer();
-    layers.push({ input: win, left: 640, top: Math.round(H / 2 - winH / 2) });
+    layers.push({ input: win, left: mobile ? 560 : 640, top: Math.round(H / 2 - winH / 2) - (mobile ? 60 : 0) });
+    if (mobile) {
+      const handset = await phone(mobile, 700);
+      layers.push({ input: handset.input, left: W - handset.width - 90, top: H - handset.height - 140 });
+    }
   }
 
   const label = Buffer.from(

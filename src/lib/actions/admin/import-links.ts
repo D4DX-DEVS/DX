@@ -29,6 +29,8 @@ export interface ImportedAssets {
   gallery: MediaDoc[];
   /** What was found, for the message to the editor. */
   found: { icon: boolean; screens: number; cover: boolean };
+  /** True when a website link was given but its page could not be screenshotted, so only its share image was used. */
+  siteShotsOff: boolean;
 }
 
 export type ImportResult =
@@ -99,17 +101,21 @@ export async function importFromLinks(
           `${name} icon`,
         )
       : null;
+    // A website with no app screens gives its page on a phone as well, as a second screen and on the cover.
+    const mobile = !isPhone ? (web?.mobile ?? null) : null;
+    const screens = mobile ? [...shots, mobile] : shots;
     const gallery: MediaDoc[] = [];
-    for (const [i, shot] of shots.slice(0, 6).entries())
+    for (const [i, shot] of screens.slice(0, 6).entries())
       gallery.push(await processImage(shot, `${name}, screen ${i + 1}`));
     let cover: MediaDoc | null = null;
     if (shots.length > 0) {
       const chips = [
         playStore.trim() ? "Android" : null,
         appStore.trim() ? "iOS" : null,
+        !isPhone && website.trim() ? "Website" : null,
       ].filter((c): c is string => c !== null);
       cover = await processImage(
-        await buildCover({ icon: iconBuf, shots, phone: isPhone, chips }),
+        await buildCover({ icon: iconBuf, shots, phone: isPhone, chips, mobile }),
         `${name}, portfolio image`,
       );
     }
@@ -132,6 +138,7 @@ export async function importFromLinks(
           screens: gallery.length,
           cover: cover !== null,
         },
+        siteShotsOff: Boolean(web) && !isPhone && web?.captured === false,
       },
     };
   } catch (error: unknown) {
