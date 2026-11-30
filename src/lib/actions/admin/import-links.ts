@@ -33,6 +33,9 @@ const input = z.object({
 export interface ImportedAssets {
   title: string;
   summary: string;
+  /** Case-study paragraphs as rich-text HTML ("" when none), from a store description or the site's About section. */
+  body: string;
+  features: string[];
   platforms: ("android" | "ios" | "web")[];
   icon: MediaDoc | null;
   cover: MediaDoc | null;
@@ -98,6 +101,9 @@ export async function importFromLinks(
       null;
     const title = listings.find((l) => l.title)?.title ?? "";
     const summary = listings.find((l) => l.summary)?.summary ?? "";
+    // A store's own description first (written about the app), else the website's About and Story.
+    const body = [play, apple, web].find((l) => l?.story?.body)?.story?.body ?? "";
+    const features = [play, apple, web].find((l) => l?.story?.features.length)?.story?.features ?? [];
     const platforms: ImportedAssets["platforms"] = [];
     if (playStore.trim()) platforms.push("android");
     if (appStore.trim()) platforms.push("ios");
@@ -179,6 +185,8 @@ export async function importFromLinks(
       assets: {
         title,
         summary,
+        body,
+        features,
         platforms,
         icon,
         cover,

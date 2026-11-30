@@ -3,6 +3,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import sharp from "sharp";
 import { screenshotSite } from "./screenshot";
+import { siteStory, storeStory, type Story } from "./text";
 
 /** What a project's public pages give us: its name, a line about it, the icon, and screenshots. */
 export interface Listing {
@@ -11,6 +12,8 @@ export interface Listing {
   icon: Buffer | null;
   /** Phone screens for an app, or one picture of a site. */
   shots: Buffer[];
+  /** A few paragraphs for the case study and a list of key features, when the page has them. */
+  story?: Story;
   /** True when `shots` are phone-shaped. */
   phone: boolean;
   /** A website's page on a phone, when it could be screenshotted. */
@@ -157,6 +160,8 @@ export async function fromPlay(url: string): Promise<Listing | null> {
     icon,
     shots: await keepPhoneShots(downloaded),
     phone: true,
+    // The full description, as Play shows it under "About this app".
+    story: storeStory(text.match(/<div[^>]+data-g-id="description"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? ""),
   };
 }
 
@@ -196,6 +201,7 @@ export async function fromAppStore(url: string): Promise<Listing | null> {
     icon,
     shots: await keepPhoneShots(downloaded),
     phone: true,
+    story: storeStory(data.description ?? ""),
   };
 }
 
@@ -297,6 +303,7 @@ export async function fromWebsite(url: string): Promise<Listing | null> {
       mobile: site.mobile,
       long: { desktop: site.desktopLong, mobile: site.mobileLong },
       sections: site.sections,
+      story: siteStory(text),
       captured: true,
     };
   }
@@ -310,6 +317,7 @@ export async function fromWebsite(url: string): Promise<Listing | null> {
     shots: shot && m && m.width >= 400 ? [shot] : [],
     phone: false,
     mobile: site?.mobile ?? null,
+    story: siteStory(text),
     captured: false,
   };
 }

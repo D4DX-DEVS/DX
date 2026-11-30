@@ -53,6 +53,15 @@ export function useFetchFromLinks(
         setValue("title", a.title, mark);
       if (a.summary && !getValues("summary").trim())
         setValue("summary", a.summary.slice(0, 320), mark);
+      // The body counts as empty when the editor holds only empty paragraphs.
+      if (a.body && !getValues("body").replace(/<[^>]+>/g, "").trim()) {
+        setValue("body", a.body, mark);
+        added.push("the description");
+      }
+      if (a.features.length > 0 && getValues("features").length === 0) {
+        setValue("features", a.features, mark);
+        added.push(`${a.features.length} key feature${a.features.length === 1 ? "" : "s"}`);
+      }
       setValue(
         "platforms",
         Array.from(new Set([...getValues("platforms"), ...a.platforms])),
@@ -61,7 +70,7 @@ export function useFetchFromLinks(
       toast.success(
         added.length
           ? `Added ${added.join(", ")}. Check them, then save.`
-          : "Those fields already have pictures, so nothing was replaced. Clear a field to fetch it again.",
+          : "Those fields are already filled, so nothing was replaced. Clear a field to fetch it again.",
       );
       if (a.siteShotsOff)
         toast.info(

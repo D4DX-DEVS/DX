@@ -29,7 +29,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "@/components/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -113,6 +113,14 @@ export function RichTextEditor({
     },
     onUpdate: ({ editor: e }) => onChange(e.isEmpty ? "" : e.getHTML()),
   });
+
+  // Text set from outside (a fetch from the project's links) is shown; typing never comes back through here,
+  // since the editor already holds what it reported.
+  useEffect(() => {
+    if (!editor || editor.isFocused) return;
+    const current = editor.isEmpty ? "" : editor.getHTML();
+    if (value !== current) editor.commands.setContent(value, { emitUpdate: false });
+  }, [editor, value]);
 
   const state = useEditorState({
     editor,
