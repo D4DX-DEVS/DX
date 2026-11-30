@@ -39,6 +39,15 @@ function toSql(value: SqlParam): string | number | null {
 }
 
 const RETRYABLE = new Set([429, 502, 503, 504]);
+const MAX_RETRIES = 2;
+
+/** True when every statement only reads, so running it twice cannot change data. */
+function isReadOnly(body: object): boolean {
+  const statements: { sql?: unknown }[] = "batch" in body && Array.isArray(body.batch) ? body.batch : [body];
+  return statements.every((s) => typeof s.sql === "string" && /^\s*(SELECT|WITH)\b/i.test(s.sql) && !/\b(INSERT|UPDATE|DELETE|REPLACE)\b/i.test(s.sql));
+}
+
+const backoff = (attempt: number) => new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
 
 async function request<T>(body: object, attempt = 0): Promise<D1Result<T>[]> {
   const { D1_ACCOUNT_ID, D1_API_TOKEN, D1_DATABASE_ID } = env();
@@ -52,12 +61,20 @@ async function request<T>(body: object, attempt = 0): Promise<D1Result<T>[]> {
       cache: "no-store",
     });
   } catch (error: unknown) {
+    // A dropped connection may have reached D1, so only reads are safe to send again.
+    if (attempt < MAX_RETRIES && isReadOnly(body)) {
+      logger.warn(`D1 request failed, retrying (${attempt + 1}/${MAX_RETRIES})`, error);
+      await backoff(attempt);
+      return request<T>(body, attempt + 1);
+    }
     logger.error("D1 request failed", error);
     throw new DatabaseError("Database unavailable");
   }
   // These statuses mean the request was not run, so a retry cannot apply a write twice.
-  if (RETRYABLE.has(res.status) && attempt < 2) {
-    await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** attempt));
+  // Other 5xx may have run it, so those are retried for reads only.
+  const retryable = RETRYABLE.has(res.status) || (res.status >= 500 && isReadOnly(body));
+  if (retryable && attempt < MAX_RETRIES) {
+    await backoff(attempt);
     return request<T>(body, attempt + 1);
   }
   const json = (await res.json().catch(() => null)) as D1Response<T> | null;

@@ -92,3 +92,26 @@ export function CardsSkeleton({
     </div>
   );
 }
+
+/** Shaped like the project reorder grid: picture cards with a title, a line and a row of buttons. */
+export function CardGridSkeleton({ count = 8 }: { count?: number }) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4"
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          className="space-y-2.5 rounded-2xl border border-border bg-raised p-2.5 shadow-[var(--shadow-card)]"
+        >
+          <Skeleton className="aspect-[4/3] w-full rounded-xl" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3 w-1/3" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}

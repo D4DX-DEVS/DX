@@ -11,7 +11,6 @@ import { GalleryField } from "@/components/admin/fields/gallery-field";
 import { ImageField } from "@/components/admin/fields/image-field";
 import { ListField } from "@/components/admin/fields/list-field";
 import { RichTextEditor } from "@/components/admin/fields/rich-text-editor";
-import { VideoField } from "@/components/admin/fields/video-field";
 import { Field } from "@/components/site/field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,6 +26,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteProject, saveProject } from "@/lib/actions/admin/projects";
 import { slugify } from "@/lib/listing";
+import { ProjectVideoField } from "./project-video-field";
 import { useFetchFromLinks } from "./use-fetch-from-links";
 import {
   PLATFORM_OPTIONS,
@@ -70,7 +70,8 @@ export function ProjectForm({
     defaultValues: initial,
   });
 
-  const [title, slug] = useWatch({ control, name: ["title", "slug"] });
+  const [title, slug, cover, gallery, links] = useWatch({ control, name: ["title", "slug", "cover", "gallery", "links"] });
+  const hasLinks = Boolean(links.playStore || links.appStore || links.website);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await saveProject(id, values);
@@ -270,18 +271,23 @@ export function ProjectForm({
               id="video"
               label="Preview video"
               optional
-              hint="Plays muted on a loop on the home page card. Without one, the card plays the gallery screens."
+              hint="Plays muted on a loop on the home page card. Make one from the cover and gallery screens, or upload your own. Without one, the card plays the screens itself."
               error={errors.video?.message}
             >
               <Controller
                 control={control}
                 name="video"
                 render={({ field }) => (
-                  <VideoField
+                  <ProjectVideoField
                     id="video"
                     value={field.value}
                     onChange={field.onChange}
                     invalid={Boolean(errors.video)}
+                    cover={cover}
+                    gallery={gallery}
+                    onFetch={fetchFromLinks}
+                    fetching={fetching}
+                    hasLinks={hasLinks}
                   />
                 )}
               />
@@ -410,7 +416,7 @@ export function ProjectForm({
             <Field
               id="order"
               label="Position"
-              hint="Lower numbers come first."
+              hint="1 is first. Drag projects on the Arrange page to change the order."
               error={errors.order?.message}
             >
               <Input

@@ -50,6 +50,26 @@ export async function listProjects(params: SearchParamsRecord): Promise<Paginate
   );
 }
 
+export interface ProjectOrderRow {
+  id: string;
+  title: string;
+  client: string;
+  status: "published" | "draft";
+  featured: 0 | 1;
+  category: string | null;
+  cover_url: string | null;
+}
+
+/** Every project in site order (work page and home page), drafts too, for the reorder grid. */
+export async function listProjectsInOrder(): Promise<ProjectOrderRow[]> {
+  await requireAdmin();
+  return all<ProjectOrderRow>(
+    `SELECT p.id, p.title, p.client, p.status, p.featured, c.name AS category, json_extract(p.cover, '$.url') AS cover_url
+       FROM projects p LEFT JOIN categories c ON c.id = p.category_id
+      ORDER BY p.sort_order ASC, p.date DESC, p.id ASC`,
+  );
+}
+
 export interface CategoryOption {
   value: string;
   label: string;

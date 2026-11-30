@@ -1,4 +1,4 @@
-import { FolderKanban, Pencil, Plus, Star } from "@/components/icons";
+import { FolderKanban, GripVertical, Pencil, Plus, Star } from "@/components/icons";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -121,12 +121,20 @@ export default function ProjectsPage({ searchParams }: PageProps<"/admin/project
         title="Projects"
         description="Case studies on the work page. Featured projects also appear on the home page."
         actions={
+          <>
+          <Button asChild variant="outline">
+            <Link href="/admin/projects/order">
+              <GripVertical className="size-4" aria-hidden="true" />
+              Arrange
+            </Link>
+          </Button>
           <Button asChild className="bg-brand text-on-brand hover:bg-[var(--brand-strong)]">
             <Link href="/admin/projects/new">
               <Plus className="size-4" aria-hidden="true" />
               New project
             </Link>
           </Button>
+          </>
         }
       />
       <Suspense fallback={<ToolbarSkeleton filters={2} />}>

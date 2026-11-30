@@ -142,3 +142,6 @@ export const ShareNetwork = adapt(P.ShareNetwork);
 export const XLogo = adapt(P.XLogo);
 export const Check2 = adapt(P.CheckCircle);
 export const GooglePlayLogo = adapt(P.GooglePlayLogo);
+export const ArrowUpToLine = adapt(P.ArrowLineUp);
+export const ArrowDownToLine = adapt(P.ArrowLineDown);
+export const Clapperboard = adapt(P.FilmSlate);

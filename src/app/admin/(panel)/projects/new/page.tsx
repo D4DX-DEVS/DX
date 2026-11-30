@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/admin/page-header";
 import { FormSkeleton } from "@/components/admin/skeletons";
-import { getCategoryOptions, nextOrder } from "@/lib/data/admin/projects";
+import { getCategoryOptions } from "@/lib/data/admin/projects";
 import { ProjectForm } from "../_components/project-form";
 
 export const metadata: Metadata = { title: "New project" };
 
 async function NewProject() {
-  const [categories, order] = await Promise.all([getCategoryOptions(), nextOrder("projects")]);
+  const categories = await getCategoryOptions();
+  // New projects go first; change the position here, or drag them later on the Arrange page.
+  const order = 1;
   return (
     <ProjectForm
       id={null}
