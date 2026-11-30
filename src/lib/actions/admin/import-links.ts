@@ -118,7 +118,11 @@ export async function importFromLinks(
       : null;
     // A website with no app screens gives its page on a phone as well, as a second screen and on the cover.
     const mobile = !isPhone ? (web?.mobile ?? null) : null;
-    const screens = mobile ? [...shots, mobile] : shots;
+    // A captured site also gives screens further down its page: the laptop ones, then the phone ones.
+    const more = !isPhone ? web?.sections : undefined;
+    const screens = isPhone
+      ? shots
+      : [...shots, ...(more?.desktop ?? []), ...(mobile ? [mobile] : []), ...(more?.mobile ?? [])];
     const gallery: MediaDoc[] = [];
     const stored = new Map<Buffer, MediaDoc>();
     for (const [i, shot] of screens.slice(0, 6).entries()) {

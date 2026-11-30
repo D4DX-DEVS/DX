@@ -7,14 +7,20 @@
 
 import { LANDSCAPE_RATIO, coverRect, frameAt, poseAt, totalFrames, type Pose, type ReelSettings } from "./plan";
 
-export const REEL_WIDTH = 1280;
-export const REEL_HEIGHT = 960;
+/** The size of the hand-made card videos: plenty for a card, and a fraction of the bytes of a larger frame. */
+export const REEL_WIDTH = 960;
+export const REEL_HEIGHT = 720;
 export const FPS = 30;
-/** Bits per second: high enough that fades do not turn blocky, capped so the file stays near 20 MB (uploads stop at 25). */
-const MAX_BITRATE = 10_000_000;
+/**
+ * Bits per second. These videos autoplay on the home and work page cards, so they are kept light, like the
+ * hand-made ones (about 1.2 Mbps): 2.5 Mbps keeps scrolling text and fades clean at this size, about 4 MB for
+ * a 12 second loop. Never above what fits the 25 MB upload limit.
+ */
+const MAX_BITRATE = 2_500_000;
+const MIN_BITRATE = 1_200_000;
 const TARGET_BYTES = 20 * 1024 * 1024;
 export function bitrateFor(seconds: number): number {
-  return Math.max(2_000_000, Math.min(MAX_BITRATE, Math.floor((TARGET_BYTES * 8) / Math.max(1, seconds))));
+  return Math.max(MIN_BITRATE, Math.min(MAX_BITRATE, Math.floor((TARGET_BYTES * 8) / Math.max(1, seconds))));
 }
 /** Videos are capped at 25 MB on upload; this many screens at the longest hold stays well under that. */
 export const MAX_REEL_SCREENS = 12;
@@ -118,11 +124,12 @@ function drawScreen(ctx: CanvasRenderingContext2D, screen: Screen, pose: Pose, a
   const w = (h * 9) / 19.5;
   const x = (REEL_WIDTH - w) / 2;
   const y = (REEL_HEIGHT - h) / 2;
-  const radius = 34;
+  // Sizes as shares of the phone, so they hold at any frame size.
+  const radius = Math.round(h * 0.041);
   ctx.save();
   ctx.shadowColor = "rgb(0 0 0 / 0.7)";
-  ctx.shadowBlur = 60;
-  ctx.shadowOffsetY = 24;
+  ctx.shadowBlur = Math.round(h * 0.072);
+  ctx.shadowOffsetY = Math.round(h * 0.029);
   ctx.fillStyle = "#000";
   roundedRect(ctx, x - 6, y - 6, w + 12, h + 12, radius + 6);
   ctx.fill();

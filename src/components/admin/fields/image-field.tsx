@@ -63,8 +63,8 @@ interface ImageFieldProps {
   /** Alt text suggested for a new upload (usually the record's title). */
   defaultAlt?: string;
   invalid?: boolean;
-  /** Tall for portraits, wide for covers. */
-  aspect?: "wide" | "portrait";
+  /** Tall for portraits, wide for covers, square for icons and logos (shown whole, not cropped). */
+  aspect?: "wide" | "portrait" | "square";
 }
 
 export function ImageField({
@@ -90,7 +90,9 @@ export function ImageField({
             "relative overflow-hidden rounded-xl border border-border bg-raised-2",
             aspect === "wide"
               ? "aspect-[16/10] max-w-md"
-              : "aspect-[4/5] max-w-56",
+              : aspect === "square"
+                ? "aspect-square max-w-40 bg-white"
+                : "aspect-[4/5] max-w-56",
           )}
         >
           <Image
@@ -98,7 +100,7 @@ export function ImageField({
             alt={value.alt}
             fill
             sizes="448px"
-            className="object-cover"
+            className={aspect === "square" ? "object-contain p-3" : "object-cover"}
             placeholder={value.blur ? "blur" : "empty"}
             blurDataURL={value.blur || undefined}
           />

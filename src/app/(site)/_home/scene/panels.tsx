@@ -139,7 +139,11 @@ function labelled(
     ctx.clip();
     ctx.fillStyle = "#fff";
     ctx.fillRect(ix, iy, iconSize, iconSize);
-    ctx.drawImage(icon, ix, iy, iconSize, iconSize);
+    // Fitted inside the tile, not stretched: a wide wordmark logo stays readable; a square icon fills it as before.
+    const fit = Math.min(iconSize / icon.naturalWidth, iconSize / icon.naturalHeight) || 1;
+    const iw = icon.naturalWidth * fit;
+    const ih = icon.naturalHeight * fit;
+    ctx.drawImage(icon, ix + (iconSize - iw) / 2, iy + (iconSize - ih) / 2, iw, ih);
     ctx.restore();
     tx = ix + iconSize + pad * 1.1;
   }

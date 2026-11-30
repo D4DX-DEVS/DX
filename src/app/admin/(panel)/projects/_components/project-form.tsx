@@ -242,6 +242,7 @@ export function ProjectForm({
                     value={field.value}
                     onChange={field.onChange}
                     defaultAlt={title ? `${title} icon` : ""}
+                    aspect="square"
                     invalid={Boolean(errors.icon)}
                   />
                 )}

@@ -17,6 +17,8 @@ export interface Listing {
   mobile?: Buffer | null;
   /** For a website: the top few screens of the page on a laptop and on a phone, for the showcase video. */
   long?: { desktop: Buffer | null; mobile: Buffer | null };
+  /** For a website: screens further down the page, on a laptop and on a phone, for the gallery. */
+  sections?: { desktop: Buffer[]; mobile: Buffer[] };
   /** For a website: false when no screenshot could be taken and only its share image was used. */
   captured?: boolean;
 }
@@ -294,6 +296,7 @@ export async function fromWebsite(url: string): Promise<Listing | null> {
       phone: false,
       mobile: site.mobile,
       long: { desktop: site.desktopLong, mobile: site.mobileLong },
+      sections: site.sections,
       captured: true,
     };
   }

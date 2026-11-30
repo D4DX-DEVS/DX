@@ -252,7 +252,7 @@ function WorkCard({
                   width={96}
                   height={96}
                   sizes="48px"
-                  className="size-8 shrink-0 rounded-lg bg-white object-cover ring-1 ring-white/40 sm:size-12 sm:rounded-xl"
+                  className="size-8 shrink-0 rounded-lg bg-white object-contain ring-1 ring-white/40 sm:size-12 sm:rounded-xl"
                 />
               ) : null}
               <div className="min-w-0">
