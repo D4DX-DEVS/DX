@@ -15,6 +15,8 @@ export interface Listing {
   phone: boolean;
   /** A website's page on a phone, when it could be screenshotted. */
   mobile?: Buffer | null;
+  /** For a website: the top few screens of the page on a laptop and on a phone, for the showcase video. */
+  long?: { desktop: Buffer | null; mobile: Buffer | null };
   /** For a website: false when no screenshot could be taken and only its share image was used. */
   captured?: boolean;
 }
@@ -284,7 +286,16 @@ export async function fromWebsite(url: string): Promise<Listing | null> {
   // The real page, on a laptop and a phone, when screenshots are set up; otherwise the page's share image.
   const site = await screenshotSite(page.url);
   if (site?.desktop) {
-    return { title, summary: summary.slice(0, 300), icon, shots: [site.desktop], phone: false, mobile: site.mobile, captured: true };
+    return {
+      title,
+      summary: summary.slice(0, 300),
+      icon,
+      shots: [site.desktop],
+      phone: false,
+      mobile: site.mobile,
+      long: { desktop: site.desktopLong, mobile: site.mobileLong },
+      captured: true,
+    };
   }
   const og = meta("og:image") || meta("twitter:image");
   const shot = og ? await fetchBytes(abs(og)) : null;

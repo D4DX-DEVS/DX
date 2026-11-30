@@ -50,7 +50,7 @@ export function SaveBar({
   start,
 }: SaveBarProps) {
   return (
-    <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-raised/95 px-4 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+    <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-raised/95 px-4 py-3.5 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
       <div className="flex items-center gap-2">{start}</div>
       <div className="flex items-center gap-3">
         <span className="hidden text-sm text-soft sm:inline" aria-live="polite">

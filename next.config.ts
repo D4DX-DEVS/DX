@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // d4dx.co reaches the Worker through a proxy on the zone, so Origin (d4dx.co) differs from the forwarded host.
     serverActions: { bodySizeLimit: "30mb", allowedOrigins: ["d4dx.co", "www.d4dx.co"] },
+    // src/proxy.ts runs on /admin, and a body passing through a proxy is cut at 10 MB by default: a made or uploaded
+    // video over that failed to save. Matches the server action limit (videos stop at 25 MB).
+    proxyClientMaxBodySize: "30mb",
   },
   cacheLife: {
     // Content edited from the admin: kept until an admin save calls updateTag().

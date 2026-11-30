@@ -13,6 +13,16 @@ import {
 import { logger } from "@/lib/logger";
 import { processImage } from "@/lib/media";
 import type { MediaDoc } from "@/lib/models";
+import type { ReelStage, StageLayer } from "@/lib/reel/stage";
+
+/** A site's address without its scheme or "www.", for the browser window on its cover. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url.trim()).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
 
 const input = z.object({
   playStore: z.string().max(500),
@@ -29,6 +39,11 @@ export interface ImportedAssets {
   gallery: MediaDoc[];
   /** What was found, for the message to the editor. */
   found: { icon: boolean; screens: number; cover: boolean };
+  /**
+   * The cover taken apart for the showcase video (the site scrolling in its window and phone, or the app's
+   * screens stepping through its centre phone). Kept only in the form: make the video before leaving the page.
+   */
+  stage: ReelStage | null;
   /** True when a website link was given but its page could not be screenshotted, so only its share image was used. */
   siteShotsOff: boolean;
 }
@@ -105,19 +120,50 @@ export async function importFromLinks(
     const mobile = !isPhone ? (web?.mobile ?? null) : null;
     const screens = mobile ? [...shots, mobile] : shots;
     const gallery: MediaDoc[] = [];
-    for (const [i, shot] of screens.slice(0, 6).entries())
-      gallery.push(await processImage(shot, `${name}, screen ${i + 1}`));
+    const stored = new Map<Buffer, MediaDoc>();
+    for (const [i, shot] of screens.slice(0, 6).entries()) {
+      const doc = await processImage(shot, `${name}, screen ${i + 1}`);
+      gallery.push(doc);
+      stored.set(shot, doc);
+    }
+    /** A stage picture, stored once: a screen already in the gallery is reused. */
+    const store = async (picture: Buffer, alt: string): Promise<string> => {
+      const known = stored.get(picture);
+      if (known) return known.url;
+      const doc = await processImage(picture, alt);
+      stored.set(picture, doc);
+      return doc.url;
+    };
     let cover: MediaDoc | null = null;
+    let stage: ReelStage | null = null;
     if (shots.length > 0) {
       const chips = [
         playStore.trim() ? "Android" : null,
         appStore.trim() ? "iOS" : null,
         !isPhone && website.trim() ? "Website" : null,
       ].filter((c): c is string => c !== null);
-      cover = await processImage(
-        await buildCover({ icon: iconBuf, shots, phone: isPhone, chips, mobile }),
-        `${name}, portfolio image`,
-      );
+      const built = await buildCover({
+        icon: iconBuf,
+        shots,
+        phone: isPhone,
+        chips,
+        mobile,
+        long: isPhone ? undefined : web?.long,
+        domain: website.trim() ? hostOf(website) : "",
+      });
+      cover = await processImage(built.cover, `${name}, portfolio image`);
+      try {
+        const layers: StageLayer[] = [];
+        for (const [i, l] of built.stage.layers.entries()) {
+          const alt = `${name}, video layer ${i + 1}`;
+          if (l.kind === "cycle") layers.push({ ...l, pictures: await Promise.all(l.pictures.map((p) => store(p, alt))) });
+          else layers.push({ ...l, picture: await store(l.picture, alt) });
+        }
+        stage = { ...built.stage, layers };
+      } catch (error: unknown) {
+        // The cover and screens are still worth having; the video can be made the plain way.
+        logger.warn("showcase stage could not be stored", error);
+      }
     }
     if (!icon && !cover && gallery.length === 0)
       return {
@@ -138,6 +184,7 @@ export async function importFromLinks(
           screens: gallery.length,
           cover: cover !== null,
         },
+        stage,
         siteShotsOff: Boolean(web) && !isPhone && web?.captured === false,
       },
     };

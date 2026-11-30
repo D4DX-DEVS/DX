@@ -9,11 +9,11 @@ import { LANDSCAPE_RATIO, coverRect, frameAt, poseAt, totalFrames, type Pose, ty
 
 export const REEL_WIDTH = 1280;
 export const REEL_HEIGHT = 960;
-const FPS = 30;
+export const FPS = 30;
 /** Bits per second: high enough that fades do not turn blocky, capped so the file stays near 20 MB (uploads stop at 25). */
 const MAX_BITRATE = 10_000_000;
 const TARGET_BYTES = 20 * 1024 * 1024;
-function bitrateFor(seconds: number): number {
+export function bitrateFor(seconds: number): number {
   return Math.max(2_000_000, Math.min(MAX_BITRATE, Math.floor((TARGET_BYTES * 8) / Math.max(1, seconds))));
 }
 /** Videos are capped at 25 MB on upload; this many screens at the longest hold stays well under that. */
@@ -49,13 +49,20 @@ interface Screen {
 
 /**
  * Loads a picture through the site's own image optimizer, so it comes from this origin even when media lives on
- * the R2 domain: a canvas that drew a cross-origin picture can no longer be turned into video frames.
+ * the R2 domain: a canvas that drew a cross-origin picture can no longer be turned into video frames. It is asked
+ * for WebP or AVIF: offered nothing else, the optimizer answers in JPEG, which drops the see-through parts of a
+ * showcase plate and paints them black over everything beneath.
  */
-async function loadPicture(url: string, signal?: AbortSignal): Promise<ImageBitmap> {
+export async function loadPicture(url: string, signal?: AbortSignal): Promise<ImageBitmap> {
   const viaOptimizer = `/_next/image?url=${encodeURIComponent(url)}&w=1920&q=80`;
   for (const src of [viaOptimizer, url]) {
     try {
-      const res = await fetch(src, { signal, mode: "cors", credentials: "same-origin" });
+      const res = await fetch(src, {
+        signal,
+        mode: "cors",
+        credentials: "same-origin",
+        headers: { Accept: "image/avif,image/webp,image/png,image/*;q=0.8" },
+      });
       if (res.ok) return await createImageBitmap(await res.blob());
     } catch (error: unknown) {
       if (signal?.aborted) throw error;
@@ -142,6 +149,59 @@ async function pickConfig(bitrate: number): Promise<{ config: VideoEncoderConfig
   throw new ReelError("This browser cannot make videos. Use a recent Chrome or Edge, or upload a video instead.");
 }
 
+export interface EncodeOptions {
+  frames: number;
+  /** Length of the video, for its bitrate. */
+  seconds: number;
+  /** A REEL_WIDTH by REEL_HEIGHT canvas that `draw` paints each frame on. */
+  canvas: HTMLCanvasElement;
+  draw: (time: number) => void;
+  onProgress?: (share: number) => void;
+  signal?: AbortSignal;
+}
+
+/** Draws every frame onto the canvas, encodes it at FPS and returns the finished MP4. */
+export async function encodeVideo({ frames, seconds, canvas, draw, onProgress, signal }: EncodeOptions): Promise<Blob> {
+  const { config, codec } = await pickConfig(bitrateFor(seconds));
+  const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(),
+    video: { codec, width: REEL_WIDTH, height: REEL_HEIGHT, frameRate: FPS },
+    fastStart: "in-memory",
+  });
+  let failure: unknown = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error: (e) => {
+      failure = e;
+    },
+  });
+  encoder.configure(config);
+  try {
+    for (let i = 0; i < frames; i++) {
+      if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
+      if (failure) throw failure;
+      draw(i / FPS);
+      const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1_000_000) / FPS), duration: Math.round(1_000_000 / FPS) });
+      encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
+      frame.close();
+      // Let the encoder catch up, and keep the page responsive.
+      while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 4));
+      if (i % 10 === 0) {
+        onProgress?.(i / frames);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    await encoder.flush();
+    if (failure) throw failure;
+    muxer.finalize();
+    onProgress?.(1);
+    return new Blob([muxer.target.buffer], { type: "video/mp4" });
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+}
+
 /** Draws every frame and returns the finished MP4. */
 export async function makeReel({ sources, hold, motion, onProgress, signal }: MakeReelOptions): Promise<Blob> {
   if (!canMakeReels()) throw new ReelError("This browser cannot make videos. Use a recent Chrome or Edge, or upload a video instead.");
@@ -162,52 +222,25 @@ export async function makeReel({ sources, hold, motion, onProgress, signal }: Ma
   const ctx = canvas.getContext("2d", { alpha: false })!;
   ctx.imageSmoothingQuality = "high";
 
-  const { config, codec } = await pickConfig(bitrateFor(screens.length * hold));
-  const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
-  const muxer = new Muxer({
-    target: new ArrayBufferTarget(),
-    video: { codec, width: REEL_WIDTH, height: REEL_HEIGHT, frameRate: FPS },
-    fastStart: "in-memory",
-  });
-  let failure: unknown = null;
-  const encoder = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-    error: (e) => {
-      failure = e;
-    },
-  });
-  encoder.configure(config);
-
   try {
-    for (let i = 0; i < frames; i++) {
-      if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
-      if (failure) throw failure;
-      const time = i / FPS;
-      const f = frameAt(time, settings);
-      ctx.fillStyle = "#0b1430";
-      ctx.fillRect(0, 0, REEL_WIDTH, REEL_HEIGHT);
-      drawScreen(ctx, screens[f.current]!, poseAt(f.currentAge, settings), 1);
-      if (f.next !== null) {
-        // The next screen's age runs from -fade (starting to fade in) to 0 (fully in, at its own start).
-        drawScreen(ctx, screens[f.next]!, poseAt(f.currentAge - settings.hold, settings), f.nextAlpha);
-      }
-      const frame = new VideoFrame(canvas, { timestamp: Math.round((i * 1_000_000) / FPS), duration: Math.round(1_000_000 / FPS) });
-      encoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
-      frame.close();
-      // Let the encoder catch up, and keep the page responsive.
-      while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 4));
-      if (i % 10 === 0) {
-        onProgress?.(i / frames);
-        await new Promise((r) => setTimeout(r, 0));
-      }
-    }
-    await encoder.flush();
-    if (failure) throw failure;
-    muxer.finalize();
-    onProgress?.(1);
-    return new Blob([muxer.target.buffer], { type: "video/mp4" });
+    return await encodeVideo({
+      frames,
+      seconds: screens.length * hold,
+      canvas,
+      signal,
+      onProgress,
+      draw: (time) => {
+        const f = frameAt(time, settings);
+        ctx.fillStyle = "#0b1430";
+        ctx.fillRect(0, 0, REEL_WIDTH, REEL_HEIGHT);
+        drawScreen(ctx, screens[f.current]!, poseAt(f.currentAge, settings), 1);
+        if (f.next !== null) {
+          // The next screen's age runs from -fade (starting to fade in) to 0 (fully in, at its own start).
+          drawScreen(ctx, screens[f.next]!, poseAt(f.currentAge - settings.hold, settings), f.nextAlpha);
+        }
+      },
+    });
   } finally {
-    if (encoder.state !== "closed") encoder.close();
     for (const s of screens) s.picture.close();
   }
 }

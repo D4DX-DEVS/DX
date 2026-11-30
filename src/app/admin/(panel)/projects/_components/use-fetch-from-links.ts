@@ -4,14 +4,19 @@ import { useState } from "react";
 import type { UseFormGetValues, UseFormSetValue } from "react-hook-form";
 import { toast } from "sonner";
 import { importFromLinks } from "@/lib/actions/admin/import-links";
+import type { ReelStage } from "@/lib/reel/stage";
 import type { ProjectInput } from "@/lib/schemas/admin";
 
-/** Brings a project's icon, screenshots and a designed cover from its store and website links into the form (filling only what is empty). */
+/**
+ * Brings a project's icon, screenshots and a designed cover from its store and website links into the form
+ * (filling only what is empty), and keeps the cover's showcase stage for the video maker.
+ */
 export function useFetchFromLinks(
   getValues: UseFormGetValues<ProjectInput>,
   setValue: UseFormSetValue<ProjectInput>,
 ) {
   const [fetching, setFetching] = useState(false);
+  const [stage, setStage] = useState<ReelStage | null>(null);
 
   async function fetchFromLinks() {
     setFetching(true);
@@ -27,6 +32,7 @@ export function useFetchFromLinks(
         return;
       }
       const a = result.assets;
+      if (a.stage) setStage(a.stage);
       const mark = { shouldDirty: true, shouldValidate: true };
       const added: string[] = [];
       if (a.icon && !getValues("icon")) {
@@ -66,5 +72,5 @@ export function useFetchFromLinks(
     }
   }
 
-  return { fetching, fetchFromLinks };
+  return { fetching, fetchFromLinks, stage };
 }

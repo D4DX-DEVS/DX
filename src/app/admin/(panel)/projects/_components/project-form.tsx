@@ -92,7 +92,7 @@ export function ProjectForm({
     router.refresh();
   });
 
-  const { fetching, fetchFromLinks } = useFetchFromLinks(getValues, setValue);
+  const { fetching, fetchFromLinks, stage } = useFetchFromLinks(getValues, setValue);
 
   const err = (name: string) => (name in errors ? `${name}-error` : undefined);
 
@@ -286,6 +286,7 @@ export function ProjectForm({
                     cover={cover}
                     gallery={gallery}
                     onFetch={fetchFromLinks}
+                    stage={stage}
                     fetching={fetching}
                     hasLinks={hasLinks}
                   />
