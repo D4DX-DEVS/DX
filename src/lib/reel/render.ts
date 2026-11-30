@@ -10,7 +10,12 @@ import { LANDSCAPE_RATIO, coverRect, frameAt, poseAt, totalFrames, type Pose, ty
 export const REEL_WIDTH = 1280;
 export const REEL_HEIGHT = 960;
 const FPS = 30;
-const BITRATE = 3_500_000;
+/** Bits per second: high enough that fades do not turn blocky, capped so the file stays near 20 MB (uploads stop at 25). */
+const MAX_BITRATE = 10_000_000;
+const TARGET_BYTES = 20 * 1024 * 1024;
+function bitrateFor(seconds: number): number {
+  return Math.max(2_000_000, Math.min(MAX_BITRATE, Math.floor((TARGET_BYTES * 8) / Math.max(1, seconds))));
+}
 /** Videos are capped at 25 MB on upload; this many screens at the longest hold stays well under that. */
 export const MAX_REEL_SCREENS = 12;
 
@@ -124,11 +129,11 @@ function drawScreen(ctx: CanvasRenderingContext2D, screen: Screen, pose: Pose, a
   ctx.restore();
 }
 
-async function pickConfig(): Promise<{ config: VideoEncoderConfig; codec: "avc" | "vp9" }> {
+async function pickConfig(bitrate: number): Promise<{ config: VideoEncoderConfig; codec: "avc" | "vp9" }> {
   const candidates: { config: VideoEncoderConfig; codec: "avc" | "vp9" }[] = [
-    { codec: "avc", config: { codec: "avc1.640028", width: REEL_WIDTH, height: REEL_HEIGHT, bitrate: BITRATE, framerate: FPS, latencyMode: "quality" } },
-    { codec: "avc", config: { codec: "avc1.42E028", width: REEL_WIDTH, height: REEL_HEIGHT, bitrate: BITRATE, framerate: FPS } },
-    { codec: "vp9", config: { codec: "vp09.00.40.08", width: REEL_WIDTH, height: REEL_HEIGHT, bitrate: BITRATE, framerate: FPS } },
+    { codec: "avc", config: { codec: "avc1.640028", width: REEL_WIDTH, height: REEL_HEIGHT, bitrate, framerate: FPS, latencyMode: "quality" } },
+    { codec: "avc", config: { codec: "avc1.42E028", width: REEL_WIDTH, height: REEL_HEIGHT, bitrate, framerate: FPS } },
+    { codec: "vp9", config: { codec: "vp09.00.40.08", width: REEL_WIDTH, height: REEL_HEIGHT, bitrate, framerate: FPS } },
   ];
   for (const c of candidates) {
     const support = await VideoEncoder.isConfigSupported(c.config).catch(() => null);
@@ -157,7 +162,7 @@ export async function makeReel({ sources, hold, motion, onProgress, signal }: Ma
   const ctx = canvas.getContext("2d", { alpha: false })!;
   ctx.imageSmoothingQuality = "high";
 
-  const { config, codec } = await pickConfig();
+  const { config, codec } = await pickConfig(bitrateFor(screens.length * hold));
   const { Muxer, ArrayBufferTarget } = await import("mp4-muxer");
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),

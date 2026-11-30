@@ -4,7 +4,7 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   closestCenter,
   useSensor,
@@ -108,8 +108,8 @@ function Tile({ tile, position, total, busy, onMove }: TileProps) {
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Move ${tile.title}, position ${position} of ${total}. Press space, then the arrow keys.`}
-        className="block cursor-grab touch-none rounded-xl text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing"
+        aria-label={`Move ${tile.title}, position ${position} of ${total}. Press space, then the arrow keys. On a touch screen, press and hold, then drag.`}
+        className="block cursor-grab touch-manipulation select-none rounded-xl [-webkit-touch-callout:none] text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing"
       >
         <CardBody tile={tile} position={position} />
       </button>
@@ -153,7 +153,8 @@ export function ProjectGridSorter({ tiles: initial }: { tiles: ProjectTile[] }) 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Mouse drags after a small move; a finger has to hold still for a moment, so swiping still scrolls the page.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
